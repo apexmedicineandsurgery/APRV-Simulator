@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Interactive APRV Ventilator Simulator</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+        .control-panel {
+            background-color: #1f2937; /* gray-800 */
+        }
+        .chart-container {
+            background-color: #111827; /* gray-900 */
+        }
+        /* Custom styles for range sliders for a consistent look */
+        input[type=range] {
+            -webkit-appearance: none;
+            width: 100%;
+            background: transparent;
+        }
+        input[type=range]:focus {
+            outline: none;
+        }
+        input[type=range]::-webkit-slider-runnable-track {
+            width: 100%;
+            height: 8px;
+            cursor: pointer;
+            background: #4b5563; /* gray-600 */
+            border-radius: 5px;
+        }
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 20px;
+            width: 20px;
+            border-radius: 50%;
+            background: #3b82f6; /* blue-500 */
+            cursor: pointer;
+            margin-top: -6px; /* Center thumb on track */
+        }
+    </style>
+</head>
+<body class="bg-gray-900 text-white flex flex-col lg:flex-row h-screen overflow-hidden">
+
+    <!-- Control Panel -->
+    <div class="control-panel w-full lg:w-1/4 p-6 space-y-6 overflow-y-auto">
+        <h1 class="text-2xl font-bold text-center text-blue-400">APRV Simulator</h1>
+        
+        <!-- Ventilator Settings -->
+        <div>
+            <h2 class="text-lg font-semibold border-b border-gray-600 pb-2 mb-4">Ventilator Settings</h2>
+            <div class="space-y-4">
+                <!-- P-High -->
+                <div>
+                    <label for="pHigh" class="text-sm font-medium text-gray-300 flex justify-between">
+                        <span>P-High</span>
+                        <span class="text-lg font-semibold text-white"><span id="pHighValue">25</span> cmH₂O</span>
+                    </label>
+                    <input type="range" id="pHigh" min="15" max="40" value="25" step="1" class="w-full">
+                </div>
+                <!-- P-Low -->
+                <div>
+                    <label for="pLow" class="text-sm font-medium text-gray-300 flex justify-between">
+                        <span>P-Low</span>
+                        <span class="text-lg font-semibold text-white"><span id="pLowValue">0</span> cmH₂O</span>
+                    </label>
+                    <input type="range" id="pLow" min="0" max="10" value="0" step="1" class="w-full">
+                </div>
+                <!-- T-High -->
+                <div>
+                    <label for="tHigh" class="text-sm font-medium text-gray-300 flex justify-between">
+                        <span>T-High</span>
+                        <span class="text-lg font-semibold text-white"><span id="tHighValue">4.5</span> s</span>
+                    </label>
+                    <input type="range" id="tHigh" min="3.0" max="8.0" value="4.5" step="0.1" class="w-full">
+                </div>
+                <!-- T-Low -->
+                <div>
+                    <label for="tLow" class="text-sm font-medium text-gray-300 flex justify-between">
+                        <span>T-Low</span>
+                         <span class="text-lg font-semibold text-white"><span id="tLowValue">0.5</span> s</span>
+                    </label>
+                    <input type="range" id="tLow" min="0.2" max="1.0" value="0.5" step="0.05" class="w-full">
+                </div>
+            </div>
+        </div>
+
+        <!-- Patient Parameters -->
+        <div>
+            <h2 class="text-lg font-semibold border-b border-gray-600 pb-2 mb-4">Patient Parameters</h2>
+            <div class="space-y-4">
+                <!-- Compliance -->
+                <div>
+                    <label for="compliance" class="text-sm font-medium text-gray-300 flex justify-between">
+                        <span>Compliance</span>
+                        <span class="text-lg font-semibold text-white"><span id="complianceValue">50</span> mL/cmH₂O</span>
+                    </label>
+                    <input type="range" id="compliance" min="10" max="100" value="50" step="1" class="w-full">
+                </div>
+                <!-- Target Minute Ventilation -->
+                <div>
+                    <label for="targetVm" class="text-sm font-medium text-gray-300 flex justify-between">
+                        <span>Target Minute Vent.</span>
+                        <span class="text-lg font-semibold text-white"><span id="targetVmValue">6.0</span> L/min</span>
+                    </label>
+                    <input type="range" id="targetVm" min="3.0" max="15.0" value="6.0" step="0.5" class="w-full">
+                </div>
+            </div>
+        </div>
+
+        <!-- Calculated Values -->
+        <div>
+            <h2 class="text-lg font-semibold border-b border-gray-600 pb-2 mb-4">Calculated Values</h2>
+            <div class="grid grid-cols-2 gap-4 text-center">
+                <div>
+                    <div class="text-sm text-gray-400">Total Minute Vent.</div>
+                    <div id="minuteVentilation" class="text-xl font-bold">0.0 L/min</div>
+                </div>
+                <div>
+                    <div class="text-sm text-gray-400">Mech. Rate</div>
+                    <div id="respiratoryRate" class="text-xl font-bold">12 bpm</div>
+                </div>
+                <div>
+                    <div class="text-sm text-gray-400">Release Volume</div>
+                    <div id="tidalVolume" class="text-xl font-bold">0 mL</div>
+                </div>
+                <div>
+                    <div class="text-sm text-gray-400">Mean Pressure</div>
+                    <div id="meanPressure" class="text-xl font-bold">0 cmH₂O</div>
+                </div>
+                <div>
+                    <div class="text-sm text-gray-400">Term. Flow % PEF</div>
+                    <div id="termFlowPercent" class="text-xl font-bold">0 %</div>
+                </div>
+                <div>
+                    <div class="text-sm text-gray-400">PEEP</div>
+                    <div id="peepDisplay" class="text-xl font-bold">0 cmH₂O</div>
+                </div>
+                <div class="col-span-2">
+                    <div class="text-sm text-gray-400">Driving Pressure</div>
+                    <div id="drivingPressureDisplay" class="text-xl font-bold">0 cmH₂O</div>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- Charts -->
+    <div class="flex-1 grid grid-rows-3 gap-4 p-4">
+        <div class="chart-container rounded-lg p-2 relative"><canvas id="pressureChart"></canvas></div>
+        <div class="chart-container rounded-lg p-2 relative"><canvas id="volumeChart"></canvas></div>
+        <div class="chart-container rounded-lg p-2 relative"><canvas id="flowChart"></canvas></div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+
+            // --- CONFIGURATION CONSTANTS ---
+            const CONFIG = {
+                DISPLAY_DURATION_S: 10,     // How many seconds of data to show on the charts
+                UPDATES_PER_SECOND: 60,     // Data points per second for chart display
+                AIRWAY_RESISTANCE: 10,      // cmH2O/L/s - Fixed value
+                // Patient effort simulation parameters
+                MAX_DEFICIT_FOR_SCALING: 5.0, // Vm deficit (L/min) at which patient effort is maximal
+                MAX_BREATHS_IN_THIGH: 10,     // Max number of spontaneous breaths during T-High
+                EFFORT_DURATION_S: 0.5,       // Duration of a single spontaneous breath
+                MAX_EFFORT_PRESSURE: 15,      // Max pressure drop (cmH2O) from patient effort
+                // Style constants
+                GREEN_COLOR: '#34d399'
+            };
+            CONFIG.TOTAL_DATA_POINTS = CONFIG.DISPLAY_DURATION_S * CONFIG.UPDATES_PER_SECOND;
+
+            // --- DOM ELEMENT REFERENCES ---
+            const dom = {
+                sliders: {
+                    pHigh: document.getElementById('pHigh'),
+                    pLow: document.getElementById('pLow'),
+                    tHigh: document.getElementById('tHigh'),
+                    tLow: document.getElementById('tLow'),
+                    compliance: document.getElementById('compliance'),
+                    targetVm: document.getElementById('targetVm'),
+                },
+                values: {
+                    pHigh: document.getElementById('pHighValue'),
+                    pLow: document.getElementById('pLowValue'),
+                    tHigh: document.getElementById('tHighValue'),
+                    tLow: document.getElementById('tLowValue'),
+                    compliance: document.getElementById('complianceValue'),
+                    targetVm: document.getElementById('targetVmValue'),
+                },
+                calculated: {
+                    minuteVentilation: document.getElementById('minuteVentilation'),
+                    respiratoryRate: document.getElementById('respiratoryRate'),
+                    tidalVolume: document.getElementById('tidalVolume'),
+                    meanPressure: document.getElementById('meanPressure'),
+                    termFlowPercent: document.getElementById('termFlowPercent'),
+                    peepDisplay: document.getElementById('peepDisplay'),
+                    drivingPressureDisplay: document.getElementById('drivingPressureDisplay'),
+                }
+            };
+
+            // --- SIMULATION STATE ---
+            const state = {
+                simulationTime: 0,
+                lastFrameTime: performance.now(),
+                currentVolume: 0,
+                lastFlowValue: 0,
+                totalExhaledVolumeThisCycle: 0,
+                lastCycleExhaledVolume: 0,
+                minuteVentilationWindow: [],
+                currentTotalVm: 0,
+                peakExpiratoryFlowThisCycle: 0,
+                terminalFlowPercentage: 0,
+                peakAlveolarPressureThisCycle: 0,
+                peep: 0,
+                drivingPressure: 0,
+            };
+            
+            // --- CHART.JS SETUP ---
+            const createChart = (ctx, title, yLabel, beginAtZero = true) => {
+                 const options = {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    animation: { duration: 0 },
+                    plugins: {
+                        legend: { display: false },
+                        title: { display: true, text: title, color: '#d1d5db', font: { size: 16 } }
+                    },
+                    scales: {
+                        x: {
+                            type: 'linear',
+                            position: 'bottom',
+                            title: { display: true, text: 'Time (s)', color: '#9ca3af' },
+                            ticks: { color: '#9ca3af', display: false },
+                            grid: { color: '#374151' }
+                        },
+                        y: {
+                            title: { display: true, text: yLabel, color: '#9ca3af' },
+                            ticks: { color: '#9ca3af' },
+                            grid: { color: '#374151' },
+                            beginAtZero: beginAtZero
+                        }
+                    }
+                };
+                return new Chart(ctx, { type: 'line', data: { labels: [], datasets: [{ data: [], borderWidth: 2, pointRadius: 0 }] }, options });
+            };
+
+            const pressureChart = createChart(document.getElementById('pressureChart').getContext('2d'), 'Pressure', 'cmH₂O');
+            pressureChart.data.datasets[0].borderColor = '#34d399';
+
+            const volumeChart = createChart(document.getElementById('volumeChart').getContext('2d'), 'Volume', 'mL');
+            volumeChart.data.datasets[0].borderColor = '#60a5fa';
+
+            const flowChart = createChart(document.getElementById('flowChart').getContext('2d'), 'Flow', 'L/min', false);
+            flowChart.data.datasets[0].borderColor = '#f87171';
+            
+
+            // --- HELPER FUNCTIONS ---
+            
+            // Reads all slider values and returns them in a structured object
+            function getInputs() {
+                return {
+                    pHigh: parseFloat(dom.sliders.pHigh.value),
+                    pLow: parseFloat(dom.sliders.pLow.value),
+                    tHigh: parseFloat(dom.sliders.tHigh.value),
+                    tLow: parseFloat(dom.sliders.tLow.value),
+                    compliance: parseFloat(dom.sliders.compliance.value),
+                    targetVm: parseFloat(dom.sliders.targetVm.value),
+                };
+            }
+
+            // Pushes new data to a chart and removes old data to maintain window size
+            function updateChartData(chart, x, y) {
+                chart.data.labels.push(x.toFixed(2));
+                chart.data.datasets[0].data.push(y);
+
+                if (chart.data.labels.length > CONFIG.TOTAL_DATA_POINTS) {
+                    chart.data.labels.shift();
+                    chart.data.datasets[0].data.shift();
+                }
+            }
+            
+            // Updates the text content for all slider value displays
+            function updateSliderDisplayValues(inputs) {
+                dom.values.pHigh.textContent = inputs.pHigh.toFixed(0);
+                dom.values.pLow.textContent = inputs.pLow.toFixed(0);
+                dom.values.tHigh.textContent = inputs.tHigh.toFixed(1);
+                dom.values.tLow.textContent = inputs.tLow.toFixed(2);
+                dom.values.compliance.textContent = inputs.compliance.toFixed(0);
+                dom.values.targetVm.textContent = inputs.targetVm.toFixed(1);
+            }
+
+            // Main function for updating the simulation state based on inputs and time delta
+            function updateSimulation(inputs, dt) {
+                const previousSimulationTime = state.simulationTime;
+                state.simulationTime += dt;
+
+                const cycleTime = inputs.tHigh + inputs.tLow;
+                const timeInCycle = state.simulationTime % cycleTime;
+                const previousTimeInCycle = previousSimulationTime % cycleTime;
+                
+                const targetPressure = timeInCycle < inputs.tHigh ? inputs.pHigh : inputs.pLow;
+                let patientEffortPressure = 0;
+                const vmDeficit = Math.max(0, inputs.targetVm - state.currentTotalVm);
+        
+                if (timeInCycle < inputs.tHigh && vmDeficit > 0) {
+                    const effortRatio = Math.min(1.0, vmDeficit / CONFIG.MAX_DEFICIT_FOR_SCALING);
+                    const effortFrequency = (effortRatio * CONFIG.MAX_BREATHS_IN_THIGH) / inputs.tHigh;
+                    const phaseInEffortCycle = (timeInCycle * effortFrequency) % 1;
+                    
+                    if(effortFrequency > 0 && phaseInEffortCycle < (CONFIG.EFFORT_DURATION_S * effortFrequency)){
+                        const effortWave = Math.sin(phaseInEffortCycle * Math.PI / (CONFIG.EFFORT_DURATION_S * effortFrequency));
+                        patientEffortPressure = effortWave * (effortRatio * CONFIG.MAX_EFFORT_PRESSURE);
+                    }
+                }
+                
+                const alveolarPressure = state.currentVolume / inputs.compliance;
+                const flow = (targetPressure - alveolarPressure + patientEffortPressure) / CONFIG.AIRWAY_RESISTANCE; // L/s
+                const volumeChange = flow * dt * 1000; // mL
+                state.currentVolume += volumeChange;
+
+                // The pressure displayed on the chart should represent AIRWAY pressure, which dips during patient effort.
+                // This is a simplification, but visually more accurate than plotting alveolar pressure.
+                const displayedPressure = alveolarPressure - patientEffortPressure;
+
+                if (flow < 0) { // Exhaling
+                    state.peakExpiratoryFlowThisCycle = Math.min(state.peakExpiratoryFlowThisCycle, flow);
+                    state.totalExhaledVolumeThisCycle -= volumeChange; // volumeChange is negative
+                }
+                
+                if (previousTimeInCycle < inputs.tHigh && timeInCycle >= inputs.tHigh) {
+                    state.peakAlveolarPressureThisCycle = alveolarPressure;
+                }
+
+                // --- End of Cycle Calculations ---
+                if (previousTimeInCycle > timeInCycle) {
+                    state.peep = alveolarPressure; 
+                    state.drivingPressure = state.peakAlveolarPressureThisCycle - state.peep;
+                    
+                    if (state.peakExpiratoryFlowThisCycle < 0) {
+                        const termFlowPercent = (state.lastFlowValue / state.peakExpiratoryFlowThisCycle) * 100;
+                        state.terminalFlowPercentage = Math.max(0, termFlowPercent);
+                    } else {
+                        state.terminalFlowPercentage = 0;
+                    }
+                    
+                    state.lastCycleExhaledVolume = state.totalExhaledVolumeThisCycle;
+                    state.minuteVentilationWindow.push({ volume: state.lastCycleExhaledVolume, time: cycleTime });
+                    if (state.minuteVentilationWindow.length > (60 / cycleTime)) {
+                        state.minuteVentilationWindow.shift();
+                    }
+                    
+                    state.totalExhaledVolumeThisCycle = 0;
+                    state.peakExpiratoryFlowThisCycle = 0;
+                }
+                state.lastFlowValue = flow;
+
+                return { flow, displayedPressure };
+            }
+
+            // Updates all calculated value displays in the DOM
+            function updateDOM(inputs, cycleTime) {
+                const { calculated } = dom;
+
+                const totalVolInWindow = state.minuteVentilationWindow.reduce((sum, v) => sum + v.volume, 0);
+                const totalTimeInWindow = state.minuteVentilationWindow.reduce((sum, v) => sum + v.time, 0);
+                if(totalTimeInWindow > 0) {
+                    state.currentTotalVm = (totalVolInWindow / 1000) * (60 / totalTimeInWindow);
+                    calculated.minuteVentilation.textContent = `${state.currentTotalVm.toFixed(1)} L/min`;
+                }
+
+                calculated.respiratoryRate.textContent = `${(60 / cycleTime).toFixed(0)} bpm`;
+                calculated.tidalVolume.textContent = `${state.lastCycleExhaledVolume.toFixed(0)} mL`;
+                const meanPressure = (inputs.pHigh * inputs.tHigh + inputs.pLow * inputs.tLow) / cycleTime;
+                calculated.meanPressure.textContent = `${meanPressure.toFixed(1)} cmH₂O`;
+                calculated.termFlowPercent.textContent = `${state.terminalFlowPercentage.toFixed(0)} %`;
+                calculated.peepDisplay.textContent = `${state.peep.toFixed(1)} cmH₂O`;
+                calculated.drivingPressureDisplay.textContent = `${state.drivingPressure.toFixed(1)} cmH₂O`;
+
+                const isTermFlowInRange = state.terminalFlowPercentage >= 50 && state.terminalFlowPercentage <= 75;
+                calculated.termFlowPercent.style.color = isTermFlowInRange ? CONFIG.GREEN_COLOR : 'white';
+            }
+
+
+            // --- MAIN SIMULATION LOOP ---
+            function mainLoop() {
+                const now = performance.now();
+                const dt = (now - state.lastFrameTime) / 1000;
+                state.lastFrameTime = now;
+
+                const inputs = getInputs();
+                const cycleTime = inputs.tHigh + inputs.tLow;
+                
+                const { flow, displayedPressure } = updateSimulation(inputs, dt);
+
+                if (state.simulationTime % 0.2 < dt) { // Roughly 5 times a second
+                    updateSliderDisplayValues(inputs);
+                    updateDOM(inputs, cycleTime);
+                }
+                
+                updateChartData(pressureChart, state.simulationTime, displayedPressure);
+                updateChartData(volumeChart, state.simulationTime, state.currentVolume);
+                updateChartData(flowChart, state.simulationTime, flow * 60);
+
+                Chart.helpers.each(Chart.instances, (instance) => {
+                    instance.update('none');
+                });
+                
+                requestAnimationFrame(mainLoop);
+            }
+
+            // --- INITIALISATION ---
+            Object.values(dom.sliders).forEach(slider => slider.addEventListener('input', () => updateSliderDisplayValues(getInputs())));
+            updateSliderDisplayValues(getInputs());
+            mainLoop();
+        });
+    </script>
+</body>
+</html>
+
